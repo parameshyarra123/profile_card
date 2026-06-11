@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Students attendance dashboard</title>
+    <link rel="stylesheet" href="1.css">
+</head>
+<body>
+    <div id="pageLogin" class="page_view active">
+        <div class="login_card">
+            <h2>Login portal</h2>
+            <p>enter your credentials</p>
+            <form id="loginForm">
+                <input type="text" id="usernameInput" placeholder="Enter name" required>
+                <button type="submit">login to Dashboard</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="pageDashboard" class="page_view">
+        <div class="card">
+            <div class="top_bar">
+                <h3>Attendance Dashboard</h3>
+                <h4>Teacher:<span id="fname">----</span></h4>
+            </div>
+            <div class="main_layout">
+                <div class="left_side">
+                    <div class="summary_row">
+                        <div class="metric_box"><h4>Total</h4><p id="totalCount">0</p></div>
+                        <div class="metric_box status-p"><h4>Present</h4><p id="presentCount">0</p></div>
+                        <div class="metric_box status-a"><h4>Absent</h4><p id="absentCount">0</p></div>
+                    </div>
+                    <button onclick="changePage('pageAttendance')">Mark Attendance</button>
+                    <h3>student Section</h3>
+                    <div id="studentGrid" class="student_grid"></div>
+                </div>
+                <div class="right_side">
+                    <h3>Details of Students</h3>
+                    <div id="studentDetailBox">
+                        <p style="color: #666;">Click a student card to load data.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="pageAttendance" class="page_view">
+        <div class="card">
+            <div class="top-bar">
+                <h2>Roll Call Sheet</h2>
+                <button class="back-btn" onclick="changePage('pageDashboard')">⬅️ Back to Dashboard</button>
+            </div>
+            
+            <div id="attendanceRowsContainer"></div>
+        </div>
+    </div>
+
+    <script>
+        let studentDatabase = [];
+
+        // 1. FETCH TOPIC: Load your local details.json file
+        fetch("details.json")
+        .then(function(response) {
+            return response.json();
+        })
+        .then(function(data) {
+            studentDatabase = data;
+        })
+        .catch(function(error) {
+            console.log("Error reading JSON file:", error);
+        });
+
+        // 2. ROUTER SWITCH MECHANICS
+        function changePage(pageId) {
+            document.querySelectorAll('.page_view').forEach(function(view) {
+                view.classList.remove('active');
+            });
+            document.getElementById(pageId).classList.add('active');
+            
+            if (pageId === 'pageDashboard' || pageId === 'pageAttendance') {
+                renderApp();
+            }
+        }
+
+        // 3. FACULTY LOGIN HANDLER
+        document.getElementById("loginForm").addEventListener("submit", function(event) {
+            event.preventDefault();
+            const teacher = document.getElementById("usernameInput").value;
+            document.getElementById("fname").innerText = teacher;
+            changePage("pageDashboard");
+        });
+
+        // 4. DYNAMIC DOM INTERFACE RENDERER
+        function renderApp() {
+            let presents = 0;
+            let absents = 0;
+
+            const grid = document.getElementById("studentGrid");
+            const sheetContainer = document.getElementById("attendanceRowsContainer");
+            
+            grid.innerHTML = "";
+            sheetContainer.innerHTML = "";
+
+            studentDatabase.forEach(function(student, index) {
+                if (student.status === "Present") presents++;
+                if (student.status === "Absent") absents++;
+
+                // Injecting Thumbnails Grid to Page 2
+                grid.innerHTML += `
+                    <div class="thumb-box" onclick="loadDetails(${index})">
+                        <div>${student.name}</div>
+                    </div>`;
+
+                // Injecting Interactive Rows to Page 3
+                let colorBorder = "";
+                if (student.status === "Present") colorBorder = "present";
+                if (student.status === "Absent") colorBorder = "absent";
+
+                sheetContainer.innerHTML += `
+                    <div class="sheet-row ${colorBorder}">
+                        <div>
+                            <strong>${student.name}</strong> <small>(${student.id})</small>
+                            <div style="font-size: 0.8rem; color: #666;">Status: <b>${student.status}</b></div>
+                        </div>
+                        <div>
+                            <button class="p-btn" onclick="saveStatusUpdate(${index}, 'Present')">Present</button>
+                            <button class="a-btn" onclick="saveViaBind(${index}, 'Absent')">Absent</button>
+                        </div>
+                    </div>`;
+            });
+
+            // Updating Metric summary cards numeric counts
+            document.getElementById("totalCount").innerText = studentDatabase.length;
+            document.getElementById("presentCount").innerText = presents;
+            document.getElementById("absentCount").innerText = absents;
+        }
+
+        // 5. PROFILE META DETAILS BOX POPULATER
+        function loadDetails(index) {
+            const student = studentDatabase[index];
+            document.getElementById("studentDetailBox").innerHTML = `
+                <h3 style="color:#4f46e5; margin-top:0;">👤 ${student.name}</h3>
+                <p><strong>Roll Number:</strong> ${student.roll}</p>
+                <p><strong>Student ID:</strong> ${student.id}</p>
+                <p><strong>Status:</strong> ${student.status}</p>
+            `;
+        }
+
+        // 6. REST OPERATOR TOPIC (...)
+        function updateDatabase(...newItemsArr) {
+            newItemsArr.forEach(function(item) {
+                studentDatabase[item.index].status = item.statusValue;
+            });
+            renderApp();
+        }
+
+        // Action Trigger for Present Button (Normal call sequence)
+        function saveStatusUpdate(index, value) {
+            const dataObj = { index: index, statusValue: value };
+            updateDatabase(dataObj);
+        }
+
+        // Action Trigger for Absent Button (BIND TOPIC)
+        function saveViaBind(index, value) {
+            const dataObj = { index: index, statusValue: value };
+            
+            // Binds the data payload to a new execution container copy
+            const boundSaveAction = updateDatabase.bind(null, dataObj);
+            boundSaveAction(); 
+        }
+    </script>
+</body>
+</html>
